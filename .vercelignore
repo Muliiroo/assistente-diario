@@ -1,0 +1,12 @@
+dados.json
+dados.json.tmp
+dados-assistente-*.json
+server.ps1
+abrir-painel.bat
+firebase.json
+README.md
+DEPLOY.md
+.env
+.env.*
+.git
+.gitignore

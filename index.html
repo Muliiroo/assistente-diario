@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Meu Dia — Central de Controle Pessoal</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">✦</div>
+        <div>
+          <div class="brand-title">Meu Dia</div>
+          <div class="brand-sub">Assistente Antigravity</div>
+        </div>
+      </div>
+
+      <nav class="nav" aria-label="Seções principais">
+        <button class="nav-item active" data-view="visao-geral">
+          <span class="nav-icon">◈</span>
+          <span>Visão Geral</span>
+        </button>
+        <button class="nav-item" data-view="tarefas">
+          <span class="nav-icon">☑</span>
+          <span>Tarefas &amp; Ações</span>
+          <span class="nav-badge" id="badge-tarefas">0</span>
+        </button>
+        <button class="nav-item" data-view="habitos">
+          <span class="nav-icon">◎</span>
+          <span>Hábitos &amp; Metas</span>
+        </button>
+        <button class="nav-item" data-view="agenda">
+          <span class="nav-icon">◷</span>
+          <span>Agenda &amp; Lembretes</span>
+          <span class="nav-badge" id="badge-agenda">0</span>
+        </button>
+        <button class="nav-item" data-view="projetos">
+          <span class="nav-icon">◫</span>
+          <span>Projetos &amp; Estudos</span>
+        </button>
+        <button class="nav-item" data-view="financas">
+          <span class="nav-icon">◈</span>
+          <span>Finanças Pessoais</span>
+        </button>
+        <button class="nav-item" data-view="diario">
+          <span class="nav-icon">✎</span>
+          <span>Diário &amp; Ideias</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sync-pill" id="sync-status" title="Estado da sincronização com dados.json">
+          <span class="sync-dot"></span>
+          <span class="sync-text">Verificando...</span>
+        </div>
+        <div class="footer-actions">
+          <button class="icon-btn" id="btn-theme" title="Alternar tema claro/escuro">☀</button>
+          <button class="icon-btn" id="btn-export" title="Exportar dados.json">⤓</button>
+          <label class="icon-btn" title="Importar dados.json">
+            ⤒
+            <input type="file" id="input-import" accept=".json" hidden />
+          </label>
+          <button class="icon-btn" id="btn-settings" title="Configurações do perfil">⚙</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <main class="main">
+      <!-- Top Bar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" id="btn-mobile-menu" aria-label="Abrir menu">☰</button>
+          <div>
+            <h1 class="page-title" id="page-title">Visão Geral</h1>
+            <p class="page-date" id="page-date"></p>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <div class="quick-trigger-wrap">
+            <button class="btn btn-primary" id="btn-open-quick">+ Captura Rápida</button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Offline banner (shown only when opened via file://) -->
+      <div class="offline-banner hidden" id="offline-banner">
+        <span>
+          <strong>Modo local no navegador:</strong> para sincronizar em tempo real com o agente Antigravity, abra o painel clicando duas vezes em <code>abrir-painel.bat</code>.
+        </span>
+        <button class="btn btn-ghost btn-sm" id="btn-dismiss-banner">Entendi</button>
+      </div>
+
+      <!-- Views Container -->
+      <div class="content" id="views-container">
+
+        <!-- 1. VISÃO GERAL -->
+        <section class="view active" id="view-visao-geral">
+          <!-- Focus Banner -->
+          <div class="focus-card">
+            <div class="focus-card-header">
+              <span class="eyebrow">FOCO PRINCIPAL DE HOJE</span>
+              <button class="btn btn-ghost btn-sm" id="btn-edit-focus">Editar foco</button>
+            </div>
+            <p class="focus-text" id="focus-text"></p>
+          </div>
+
+          <!-- KPI Grid -->
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-label">Tarefas concluídas</div>
+              <div class="kpi-value" id="kpi-tarefas">0/0</div>
+              <div class="kpi-sub" id="kpi-tarefas-sub">0 pendentes hoje</div>
+              <div class="progress-bar"><div class="progress-fill" id="kpi-tarefas-bar"></div></div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Hábitos de hoje</div>
+              <div class="kpi-value" id="kpi-habitos">0/0</div>
+              <div class="kpi-sub" id="kpi-habitos-sub">Constância diária</div>
+              <div class="progress-bar"><div class="progress-fill emerald" id="kpi-habitos-bar"></div></div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Agenda de hoje</div>
+              <div class="kpi-value" id="kpi-agenda">0</div>
+              <div class="kpi-sub" id="kpi-agenda-sub">Próximo compromisso</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Saldo do mês</div>
+              <div class="kpi-value" id="kpi-saldo">R$ 0,00</div>
+              <div class="kpi-sub" id="kpi-saldo-sub">0% do orçamento usado</div>
+              <div class="progress-bar"><div class="progress-fill amber" id="kpi-orcamento-bar"></div></div>
+            </div>
+          </div>
+
+          <!-- Dashboard 2-column grid -->
+          <div class="dash-grid">
+            <div class="panel">
+              <div class="panel-header">
+                <h2>Prioridades &amp; Ações</h2>
+                <button class="btn btn-ghost btn-sm" data-goto="tarefas">Ver todas →</button>
+              </div>
+              <div id="overview-tarefas" class="list-stack"></div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-header">
+                <h2>Agenda de Hoje</h2>
+                <button class="btn btn-ghost btn-sm" data-goto="agenda">Ver agenda →</button>
+              </div>
+              <div id="overview-agenda" class="list-stack"></div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-header">
+                <h2>Hábitos de Hoje</h2>
+                <button class="btn btn-ghost btn-sm" data-goto="habitos">Matriz 7 dias →</button>
+              </div>
+              <div id="overview-habitos" class="habit-pills"></div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-header">
+                <h2>Constância &amp; Finanças</h2>
+                <button class="btn btn-ghost btn-sm" data-goto="financas">Detalhes →</button>
+              </div>
+              <div class="charts-mini">
+                <div class="chart-box">
+                  <div class="chart-title">Hábitos nos últimos 7 dias</div>
+                  <div id="chart-habitos-7d" class="svg-chart"></div>
+                </div>
+                <div class="chart-box">
+                  <div class="chart-title">Despesas por categoria</div>
+                  <div id="chart-financas-cat" class="svg-chart"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. TAREFAS -->
+        <section class="view" id="view-tarefas">
+          <div class="panel">
+            <form class="inline-form" id="form-tarefa">
+              <input type="text" id="t-titulo" placeholder="Nova tarefa ou ação..." required />
+              <select id="t-prioridade">
+                <option value="alta">Alta prioridade</option>
+                <option value="media" selected>Média</option>
+                <option value="baixa">Baixa</option>
+              </select>
+              <select id="t-categoria">
+                <option value="Pessoal">Pessoal</option>
+                <option value="Trabalho">Trabalho</option>
+                <option value="Estudos">Estudos</option>
+                <option value="Rotina">Rotina</option>
+                <option value="Finanças">Finanças</option>
+              </select>
+              <input type="date" id="t-prazo" />
+              <button type="submit" class="btn btn-primary">Adicionar</button>
+            </form>
+
+            <div class="filter-row">
+              <div class="chip-group" id="filter-tarefas-status">
+                <button class="chip active" data-val="todas">Todas</button>
+                <button class="chip" data-val="pendente">Pendentes</button>
+                <button class="chip" data-val="em_andamento">Em andamento</button>
+                <button class="chip" data-val="concluida">Concluídas</button>
+              </div>
+              <select id="filter-tarefas-prio" class="select-sm">
+                <option value="todas">Todas prioridades</option>
+                <option value="alta">Somente Alta</option>
+                <option value="media">Somente Média</option>
+                <option value="baixa">Somente Baixa</option>
+              </select>
+            </div>
+
+            <div id="lista-tarefas" class="list-stack"></div>
+          </div>
+        </section>
+
+        <!-- 3. HÁBITOS & METAS -->
+        <section class="view" id="view-habitos">
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Rastreador de Hábitos (Últimos 7 dias)</h2>
+            </div>
+            <form class="inline-form" id="form-habito">
+              <input type="text" id="h-icone" placeholder="Emoji" value="✨" style="max-width:72px;text-align:center" />
+              <input type="text" id="h-nome" placeholder="Novo hábito (ex: Meditar 10 min)..." required />
+              <input type="text" id="h-horario" placeholder="Horário (ex: Manhã)" />
+              <input type="number" id="h-meta" min="1" max="7" value="5" style="max-width:90px" title="Meta semanal (dias)" />
+              <button type="submit" class="btn btn-primary">Criar hábito</button>
+            </form>
+            <div class="table-scroll">
+              <table class="habit-table" id="tabela-habitos"></table>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Metas Semanais &amp; Mensais</h2>
+            </div>
+            <form class="inline-form" id="form-meta">
+              <input type="text" id="m-titulo" placeholder="Nova meta..." required />
+              <select id="m-horizonte">
+                <option value="semanal">Semanal</option>
+                <option value="mensal" selected>Mensal</option>
+                <option value="anual">Anual</option>
+              </select>
+              <input type="number" id="m-alvo" placeholder="Alvo" value="100" min="1" style="max-width:95px" />
+              <input type="text" id="m-unidade" placeholder="Unid. (%, dias)" value="%" style="max-width:110px" />
+              <button type="submit" class="btn btn-primary">Adicionar meta</button>
+            </form>
+            <div id="lista-metas" class="goals-grid"></div>
+          </div>
+        </section>
+
+        <!-- 4. AGENDA -->
+        <section class="view" id="view-agenda">
+          <div class="panel">
+            <form class="inline-form" id="form-agenda">
+              <input type="text" id="a-titulo" placeholder="Novo compromisso, bloco de foco ou lembrete..." required />
+              <input type="date" id="a-data" required />
+              <input type="time" id="a-inicio" value="09:00" required />
+              <input type="time" id="a-fim" value="10:00" />
+              <select id="a-tipo">
+                <option value="compromisso">Compromisso</option>
+                <option value="foco">Bloco de Foco</option>
+                <option value="lembrete">Lembrete</option>
+              </select>
+              <button type="submit" class="btn btn-primary">Agendar</button>
+            </form>
+            <div id="lista-agenda" class="list-stack"></div>
+          </div>
+        </section>
+
+        <!-- 5. PROJETOS & ESTUDOS -->
+        <section class="view" id="view-projetos">
+          <div class="panel">
+            <form class="inline-form" id="form-projeto">
+              <input type="text" id="p-nome" placeholder="Nome do projeto ou trilha de estudo..." required />
+              <select id="p-area">
+                <option value="pessoal">Pessoal</option>
+                <option value="trabalho">Trabalho</option>
+                <option value="estudos">Estudos</option>
+              </select>
+              <input type="text" id="p-proximo" placeholder="Próximo passo concreto..." />
+              <input type="date" id="p-prazo" />
+              <button type="submit" class="btn btn-primary">Criar projeto</button>
+            </form>
+
+            <div class="chip-group" id="filter-projetos-area" style="margin-bottom:16px">
+              <button class="chip active" data-val="todos">Todos</button>
+              <button class="chip" data-val="pessoal">Pessoal</button>
+              <button class="chip" data-val="trabalho">Trabalho</button>
+              <button class="chip" data-val="estudos">Estudos</button>
+            </div>
+
+            <div id="lista-projetos" class="projects-grid"></div>
+          </div>
+        </section>
+
+        <!-- 6. FINANÇAS -->
+        <section class="view" id="view-financas">
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-label">Receitas do mês</div>
+              <div class="kpi-value text-emerald" id="fin-receitas">R$ 0,00</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Despesas do mês</div>
+              <div class="kpi-value text-rose" id="fin-despesas">R$ 0,00</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Saldo atual</div>
+              <div class="kpi-value" id="fin-saldo">R$ 0,00</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Orçamento mensal</div>
+              <div class="kpi-value" id="fin-orcamento">R$ 0,00</div>
+              <div class="kpi-sub" id="fin-orcamento-pct">0% utilizado</div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <form class="inline-form" id="form-financa">
+              <input type="text" id="f-desc" placeholder="Descrição (ex: Almoço, Internet, Freela)..." required />
+              <input type="number" step="0.01" min="0.01" id="f-valor" placeholder="Valor (R$)" required style="max-width:130px" />
+              <select id="f-tipo">
+                <option value="despesa" selected>Despesa (-)</option>
+                <option value="receita">Receita (+)</option>
+              </select>
+              <select id="f-cat">
+                <option value="Alimentação">Alimentação</option>
+                <option value="Moradia">Moradia</option>
+                <option value="Transporte">Transporte</option>
+                <option value="Saúde">Saúde</option>
+                <option value="Lazer">Lazer</option>
+                <option value="Assinaturas">Assinaturas</option>
+                <option value="Educação">Educação</option>
+                <option value="Salário">Salário</option>
+                <option value="Outros">Outros</option>
+              </select>
+              <input type="date" id="f-data" required />
+              <button type="submit" class="btn btn-primary">Lançar</button>
+            </form>
+            <div id="lista-financas" class="list-stack"></div>
+          </div>
+        </section>
+
+        <!-- 7. DIÁRIO & IDEIAS -->
+        <section class="view" id="view-diario">
+          <div class="panel">
+            <form class="journal-form" id="form-diario">
+              <textarea id="d-texto" rows="3" placeholder="Registre uma ação realizada, ideia rápida, reflexão ou conquista do dia..." required></textarea>
+              <div class="journal-form-row">
+                <select id="d-tipo">
+                  <option value="acao">Ação registrada</option>
+                  <option value="ideia">Ideia rápida</option>
+                  <option value="reflexao">Reflexão</option>
+                  <option value="conquista">Conquista</option>
+                </select>
+                <select id="d-humor">
+                  <option value="motivado">Motivado</option>
+                  <option value="focado">Focado</option>
+                  <option value="calmo">Calmo</option>
+                  <option value="cansado">Cansado</option>
+                  <option value="estressado">Estressado</option>
+                </select>
+                <input type="text" id="d-tags" placeholder="Tags separadas por vírgula (ex: trabalho, foco)" />
+                <button type="submit" class="btn btn-primary">Registrar</button>
+              </div>
+            </form>
+
+            <div class="filter-row">
+              <input type="search" id="search-diario" placeholder="Buscar no diário e ideias..." class="search-input" />
+            </div>
+
+            <div id="lista-diario" class="list-stack"></div>
+          </div>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- Quick Capture Modal -->
+  <div class="modal-backdrop hidden" id="modal-quick">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Captura Rápida</h3>
+        <button class="icon-btn" id="btn-close-quick">✕</button>
+      </div>
+      <div class="chip-group" id="quick-type-tabs" style="margin-bottom:14px">
+        <button class="chip active" data-qtype="tarefa">Tarefa</button>
+        <button class="chip" data-qtype="despesa">Gasto</button>
+        <button class="chip" data-qtype="agenda">Compromisso</button>
+        <button class="chip" data-qtype="diario">Ideia / Ação</button>
+      </div>
+      <form id="form-quick" class="modal-form">
+        <input type="text" id="q-texto" placeholder="O que você precisa registrar agora?" required autofocus />
+        <div id="q-extra-valor" class="hidden">
+          <input type="number" step="0.01" min="0.01" id="q-valor" placeholder="Valor em R$ (ex: 45.90)" />
+        </div>
+        <div id="q-extra-hora" class="hidden">
+          <input type="time" id="q-hora" value="14:00" />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" id="btn-cancel-quick">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Salvar agora</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-backdrop hidden" id="modal-settings">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Configurações do Assistente</h3>
+        <button class="icon-btn" id="btn-close-settings">✕</button>
+      </div>
+      <form id="form-settings" class="modal-form">
+        <label class="field-label">Seu nome
+          <input type="text" id="set-nome" required />
+        </label>
+        <label class="field-label">Orçamento mensal (R$)
+          <input type="number" step="50" min="0" id="set-orcamento" required />
+        </label>
+        <label class="field-label">Foco principal de hoje
+          <input type="text" id="set-foco" />
+        </label>
+        <div style="margin-top:8px;padding-top:12px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:12px">
+          <span class="kpi-sub">Privacidade em computadores compartilhados</span>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-clear-browser-data">Limpar dados do navegador</button>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" id="btn-cancel-settings">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Salvar alterações</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+# Dados pessoais locais (sincronizados apenas na sua máquina com o Antigravity)
+dados.json
+dados.json.tmp
+dados-assistente-*.json
+
+# Variáveis de ambiente, chaves e credenciais
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*-firebase-adminsdk-*.json
+*service-account*.json
+*credentials*.json
+*secret*.json
+
+# Cache e metadados de deploy (Vercel / Firebase)
+.vercel/
+.firebase/
+firebase-debug.log
+firebase-debug.*.log
+
+# Dependências (caso adicione Node/SDK no futuro)
+node_modules/
+
+# Arquivos de sistema e editores
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+.vscode/
+.idea/

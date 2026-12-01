@@ -1,0 +1,198 @@
+{
+  "versao": 1,
+  "atualizadoEm": "2026-12-01T09:00:00-03:00",
+  "perfil": {
+    "nome": "Visitante",
+    "focoDoDia": "Organizar tarefas da semana e revisar metas do mês",
+    "orcamentoMensal": 2500
+  },
+  "tarefas": [
+    {
+      "id": "demo-t-1",
+      "titulo": "Revisar prioridades da semana",
+      "categoria": "Rotina",
+      "prioridade": "alta",
+      "status": "em_andamento",
+      "prazo": "2026-12-02",
+      "projetoId": "demo-p-1",
+      "criadaEm": "2026-12-01"
+    },
+    {
+      "id": "demo-t-2",
+      "titulo": "Estudar módulo de testes automatizados (45 min)",
+      "categoria": "Estudos",
+      "prioridade": "alta",
+      "status": "pendente",
+      "prazo": "2026-12-01",
+      "projetoId": "demo-p-2",
+      "criadaEm": "2026-12-01"
+    },
+    {
+      "id": "demo-t-3",
+      "titulo": "Organizar despesas fixas do mês",
+      "categoria": "Pessoal",
+      "prioridade": "media",
+      "status": "pendente",
+      "prazo": "2026-12-05",
+      "projetoId": "demo-p-1",
+      "criadaEm": "2026-12-01"
+    },
+    {
+      "id": "demo-t-4",
+      "titulo": "Publicar portfólio atualizado",
+      "categoria": "Trabalho",
+      "prioridade": "media",
+      "status": "concluida",
+      "prazo": "2026-11-30",
+      "projetoId": "demo-p-2",
+      "criadaEm": "2026-11-28"
+    }
+  ],
+  "habitos": [
+    {
+      "id": "demo-h-1",
+      "nome": "Leitura técnica (20 min)",
+      "icone": "📚",
+      "horario": "Manhã",
+      "metaSemanal": 5,
+      "historico": {
+        "2026-11-29": true,
+        "2026-11-30": true
+      }
+    },
+    {
+      "id": "demo-h-2",
+      "nome": "Caminhada ou alongamento",
+      "icone": "🏃",
+      "horario": "Tarde",
+      "metaSemanal": 4,
+      "historico": {
+        "2026-11-30": true
+      }
+    },
+    {
+      "id": "demo-h-3",
+      "nome": "Prática de inglês (15 min)",
+      "icone": "🎧",
+      "horario": "Noite",
+      "metaSemanal": 7,
+      "historico": {
+        "2026-11-29": true,
+        "2026-11-30": true
+      }
+    }
+  ],
+  "metas": [
+    {
+      "id": "demo-m-1",
+      "titulo": "Concluir trilha de estudos de front-end",
+      "horizonte": "mensal",
+      "area": "Estudos",
+      "atual": 6,
+      "alvo": 10,
+      "unidade": "módulos"
+    },
+    {
+      "id": "demo-m-2",
+      "titulo": "Reserva de emergência mensal",
+      "horizonte": "mensal",
+      "area": "Finanças",
+      "atual": 450,
+      "alvo": 600,
+      "unidade": "R$"
+    }
+  ],
+  "agenda": [
+    {
+      "id": "demo-a-1",
+      "titulo": "Bloco de foco profundo",
+      "data": "2026-12-01",
+      "horaInicio": "09:30",
+      "horaFim": "11:00",
+      "tipo": "foco",
+      "local": "Home Office",
+      "concluido": true
+    },
+    {
+      "id": "demo-a-2",
+      "titulo": "Revisão semanal de metas",
+      "data": "2026-12-02",
+      "horaInicio": "18:30",
+      "horaFim": "19:00",
+      "tipo": "lembrete",
+      "local": "Online",
+      "concluido": false
+    }
+  ],
+  "projetos": [
+    {
+      "id": "demo-p-1",
+      "nome": "Painel de Produtividade Pessoal",
+      "area": "pessoal",
+      "status": "ativo",
+      "progresso": 70,
+      "proximoPasso": "Configurar metas e testar exportação de backup",
+      "prazo": "2026-12-15",
+      "cor": "#6366f1"
+    },
+    {
+      "id": "demo-p-2",
+      "nome": "Portfólio & Estudos Web",
+      "area": "estudos",
+      "status": "ativo",
+      "progresso": 55,
+      "proximoPasso": "Finalizar módulo de testes e publicar demo",
+      "prazo": "2026-12-20",
+      "cor": "#10b981"
+    }
+  ],
+  "financas": {
+    "orcamentoMensal": 2500,
+    "transacoes": [
+      {
+        "id": "demo-f-1",
+        "descricao": "Freela landing page",
+        "valor": 1200,
+        "tipo": "receita",
+        "categoria": "Serviços",
+        "data": "2026-12-01"
+      },
+      {
+        "id": "demo-f-2",
+        "descricao": "Supermercado semanal",
+        "valor": 215.5,
+        "tipo": "despesa",
+        "categoria": "Alimentação",
+        "data": "2026-12-01"
+      },
+      {
+        "id": "demo-f-3",
+        "descricao": "Internet e energia",
+        "valor": 189.9,
+        "tipo": "despesa",
+        "categoria": "Contas",
+        "data": "2026-12-01"
+      }
+    ]
+  },
+  "diario": [
+    {
+      "id": "demo-d-1",
+      "data": "2026-12-01",
+      "hora": "09:00",
+      "humor": "focado",
+      "tipo": "acao",
+      "texto": "Painel carregado em modo de demonstração web. Tudo que você editar aqui fica salvo no navegador (localStorage).",
+      "tags": ["demo", "produtividade"]
+    },
+    {
+      "id": "demo-d-2",
+      "data": "2026-11-30",
+      "hora": "20:15",
+      "humor": "motivado",
+      "tipo": "ideia",
+      "texto": "Usar o botão Exportar JSON para manter backups periódicos das anotações.",
+      "tags": ["backup", "rotina"]
+    }
+  ]
+}
