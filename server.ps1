@@ -3,13 +3,16 @@
 )
 
 $ErrorActionPreference = "Stop"
+Add-Type -AssemblyName System.Net.Http
+[System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12
+
 $Root = [System.IO.Path]::GetFullPath((Split-Path -Parent $MyInvocation.MyCommand.Path))
 $RootWithSep = $Root.TrimEnd('\', '/') + [System.IO.Path]::DirectorySeparatorChar
 $DataFile = Join-Path $Root "dados.json"
 $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 $MaxBodyBytes = 2097152
 
-$AllowedFiles = @("index.html", "styles.css", "app.js", "dados.exemplo.json")
+$AllowedFiles = @("index.html", "styles.css", "app.js", "radar.js", "gemini-assistant.js", "dados.exemplo.json")
 $AllowedHosts = @("127.0.0.1:$Port", "localhost:$Port")
 $AllowedOrigins = @("http://127.0.0.1:$Port", "http://localhost:$Port")
 
@@ -39,6 +42,7 @@ Write-Host "  Pressione Ctrl+C para encerrar." -ForegroundColor DarkGray
 Write-Host "====================================================" -ForegroundColor Cyan
 
 function Send-HttpResponse($Stream, [int]$StatusCode, [string]$StatusText, [string]$ContentType, [byte[]]$BodyBytes) {
+  $CspValue = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://generativelanguage.googleapis.com https://remotive.com https://jobicy.com https://api.github.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
   $Header = "HTTP/1.1 $StatusCode $StatusText`r`n" +
             "Content-Type: $ContentType`r`n" +
             "Content-Length: $($BodyBytes.Length)`r`n" +
@@ -46,7 +50,7 @@ function Send-HttpResponse($Stream, [int]$StatusCode, [string]$StatusText, [stri
             "X-Content-Type-Options: nosniff`r`n" +
             "X-Frame-Options: DENY`r`n" +
             "Referrer-Policy: no-referrer`r`n" +
-            "Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`r`n" +
+            "Content-Security-Policy: $CspValue`r`n" +
             "Connection: close`r`n`r`n"
   $HeaderBytes = [System.Text.Encoding]::ASCII.GetBytes($Header)
   $Stream.Write($HeaderBytes, 0, $HeaderBytes.Length)
@@ -71,11 +75,251 @@ function Read-ExactBytes($Stream, [int]$Count) {
   return $Buffer
 }
 
+function Clean-JobText([string]$Raw, [int]$MaxLen = 900) {
+  if ([string]::IsNullOrWhiteSpace($Raw)) { return "" }
+  $Clean = $Raw -replace '<[^>]+>', ' '
+  $Clean = $Clean.Replace('&nbsp;', ' ').Replace('&amp;', '&').Replace('&lt;', '<').Replace('&gt;', '>').Replace('&quot;', '"').Replace('&#39;', "'")
+  $Clean = ($Clean -replace '\s+', ' ').Trim()
+  if ($Clean.Length -gt $MaxLen) {
+    return $Clean.Substring(0, $MaxLen)
+  }
+  return $Clean
+}
+
+function Invoke-RadarSearch {
+  $Sources = @(
+    @{ kind = "remotar";  label = "remotar:suporte";      url = "https://api.remotar.com.br/jobs?search=suporte&limit=20" },
+    @{ kind = "remotar";  label = "remotar:suporte_tec";  url = "https://api.remotar.com.br/jobs?search=suporte%20tecnico&limit=20" },
+    @{ kind = "remotar";  label = "remotar:help_desk";    url = "https://api.remotar.com.br/jobs?search=help%20desk&limit=15" },
+    @{ kind = "remotar";  label = "remotar:qa_junior";    url = "https://api.remotar.com.br/jobs?search=qa%20junior&limit=15" },
+    @{ kind = "remotar";  label = "remotar:sistemas";     url = "https://api.remotar.com.br/jobs?search=analista%20de%20sistemas&limit=15" },
+    @{ kind = "jobicy";   label = "jobicy:brazil";        url = "https://jobicy.com/api/jobs?count=25&geo=brazil" },
+    @{ kind = "jobicy";   label = "jobicy:support";       url = "https://jobicy.com/api/jobs?count=15&tag=support" },
+    @{ kind = "jobicy";   label = "jobicy:qa";            url = "https://jobicy.com/api/jobs?count=15&tag=qa" },
+    @{ kind = "remotive"; label = "remotive:support";     url = "https://remotive.com/api/remote-jobs?category=customer-support&limit=20" },
+    @{ kind = "remotive"; label = "remotive:qa";          url = "https://remotive.com/api/remote-jobs?category=qa&limit=10" },
+    @{ kind = "github";   label = "github:qa-brasil";     url = "https://api.github.com/repos/qa-brasil/vagas/issues?state=open&per_page=10" },
+    @{ kind = "github";   label = "github:frontendbr";    url = "https://api.github.com/repos/frontendbr/vagas/issues?state=open&per_page=10" },
+    @{ kind = "github";   label = "github:backend-br";    url = "https://api.github.com/repos/backend-br/vagas/issues?state=open&per_page=10" }
+  )
+
+  $Http = New-Object System.Net.Http.HttpClient
+  $Http.Timeout = [TimeSpan]::FromSeconds(9)
+  $Http.DefaultRequestHeaders.Add("User-Agent", "MeuDiaRadar/2.0")
+  $Http.DefaultRequestHeaders.Add("Accept", "application/json")
+
+  $Tasks = @()
+  foreach ($Src in $Sources) {
+    $Tasks += $Http.GetByteArrayAsync($Src.url)
+  }
+
+  try {
+    [System.Threading.Tasks.Task]::WaitAll($Tasks, 11000) | Out-Null
+  } catch {
+    # Falhas individuais tratadas abaixo por tarefa
+  }
+
+  $SeenIds = New-Object System.Collections.Generic.HashSet[string]
+  $NormalizedJobs = New-Object System.Collections.ArrayList
+  $Counts = @{ remotar = 0; jobicy = 0; remotive = 0; github = 0 }
+  $Errors = New-Object System.Collections.ArrayList
+
+  for ($i = 0; $i -lt $Sources.Count; $i++) {
+    $Src = $Sources[$i]
+    $Task = $Tasks[$i]
+
+    if ($Task.Status -ne [System.Threading.Tasks.TaskStatus]::RanToCompletion) {
+      [void]$Errors.Add($Src.label)
+      continue
+    }
+
+    try {
+      $RawJson = $Utf8NoBom.GetString($Task.Result)
+      $Payload = $RawJson | ConvertFrom-Json
+
+      if ($Src.kind -eq "remotar") {
+        $Items = if ($Payload.data) { $Payload.data } else { @() }
+        foreach ($Item in $Items) {
+          if (-not $Item -or -not $Item.id -or -not $Item.title) { continue }
+          $Id = "rmt_" + [string]$Item.id
+          if (-not $SeenIds.Add($Id)) { continue }
+
+          $Link = if ($Item.externalLink) { [string]$Item.externalLink } else { "https://remotar.com.br/job/" + [string]$Item.id }
+          if ($Link -notmatch '^https?://') { continue }
+
+          $CompName = if ($Item.company -and $Item.company.name) { [string]$Item.company.name } elseif ($Item.companyDisplayName) { [string]$Item.companyDisplayName } else { "Empresa via Remotar" }
+          $TypeRaw = ([string]$Item.type).ToLowerInvariant()
+          $ModelLabel = if ($TypeRaw -eq "hybrid") { "Híbrido" } elseif ($TypeRaw -eq "onsite") { "Presencial" } else { "Remoto" }
+          $CityState = @([string]$Item.city, [string]$Item.state) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }
+          $LocLabel = if ($CityState.Count -gt 0) { $CityState -join "/" } else { $ModelLabel }
+          if ($ModelLabel -eq "Híbrido" -and $LocLabel -match "São Paulo|SP") { $ModelLabel = "Híbrido (SP)" }
+
+          $Tags = New-Object System.Collections.ArrayList
+          if ($Item.jobTags) {
+            foreach ($Tg in $Item.jobTags) {
+              if ($Tg -and $Tg.name) { [void]$Tags.Add([string]$Tg.name) }
+            }
+          }
+          if ($Item.jobCategories) {
+            foreach ($Ct in $Item.jobCategories) {
+              if ($Ct -and $Ct.name) { [void]$Tags.Add([string]$Ct.name) }
+            }
+          }
+
+          $Desc = Clean-JobText ([string]$Item.description + " " + [string]$Item.jobRequirements) 900
+          $JobObj = [PSCustomObject]@{
+            id          = $Id
+            source      = "remotar"
+            platform    = "Remotar"
+            type        = "CLT"
+            company     = $CompName.Trim()
+            title       = ([string]$Item.title).Trim()
+            model       = $ModelLabel
+            location    = $LocLabel
+            description = $Desc
+            tags        = [string[]]$Tags.ToArray([string])
+            salary      = if ($Item.jobSalary) { [string]$Item.jobSalary } else { "" }
+            publishedAt = if ($Item.createdAt) { [string]$Item.createdAt } else { "" }
+            url         = $Link
+          }
+          [void]$NormalizedJobs.Add($JobObj)
+          $Counts.remotar++
+        }
+      } elseif ($Src.kind -eq "jobicy") {
+        $Items = if ($Payload.jobs) { $Payload.jobs } else { @() }
+        foreach ($Item in $Items) {
+          if (-not $Item -or -not $Item.id -or -not $Item.jobTitle) { continue }
+          $Id = "jby_" + [string]$Item.id
+          if (-not $SeenIds.Add($Id)) { continue }
+
+          $Link = [string]$Item.url
+          if ($Link -notmatch '^https?://') { continue }
+
+          $JobTypeStr = if ($Item.jobType -is [System.Array]) { $Item.jobType -join ", " } else { [string]$Item.jobType }
+          $IsFreela = $JobTypeStr -match 'contract|freelance|part-time'
+          $SalaryStr = ""
+          if ($Item.annualSalaryMin -or $Item.annualSalaryMax) {
+            $Cur = if ($Item.salaryCurrency) { [string]$Item.salaryCurrency } else { "USD" }
+            $SalaryStr = "$Cur $($Item.annualSalaryMin)-$($Item.annualSalaryMax)"
+          }
+
+          $DescText = if ($Item.jobDescription) { [string]$Item.jobDescription } else { [string]$Item.jobExcerpt }
+          $JobObj = [PSCustomObject]@{
+            id          = $Id
+            source      = "jobicy"
+            platform    = "Jobicy"
+            type        = if ($IsFreela) { "FREELA" } else { "CLT" }
+            company     = if ($Item.companyName) { ([string]$Item.companyName).Trim() } else { "Empresa Remota" }
+            title       = Clean-JobText ([string]$Item.jobTitle) 180
+            model       = "Remoto"
+            location    = if ($Item.jobGeo) { ([string]$Item.jobGeo).Trim() } else { "Remoto" }
+            description = Clean-JobText $DescText 900
+            tags        = [string[]]@(@($JobTypeStr, [string]$Item.jobLevel) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+            salary      = $SalaryStr
+            publishedAt = if ($Item.pubDate) { [string]$Item.pubDate } else { "" }
+            url         = $Link
+          }
+          [void]$NormalizedJobs.Add($JobObj)
+          $Counts.jobicy++
+        }
+      } elseif ($Src.kind -eq "remotive") {
+        $Items = if ($Payload.jobs) { $Payload.jobs } else { @() }
+        foreach ($Item in $Items) {
+          if (-not $Item -or -not $Item.id -or -not $Item.title) { continue }
+          $Id = "rmv_" + [string]$Item.id
+          if (-not $SeenIds.Add($Id)) { continue }
+
+          $Link = [string]$Item.url
+          if ($Link -notmatch '^https?://') { continue }
+
+          $JobTypeStr = [string]$Item.job_type
+          $IsFreela = $JobTypeStr -match 'contract|freelance'
+          $TagsList = New-Object System.Collections.Generic.List[string]
+          if ($Item.tags) {
+            foreach ($Tg in $Item.tags) {
+              if (-not [string]::IsNullOrWhiteSpace([string]$Tg)) { [void]$TagsList.Add([string]$Tg) }
+            }
+          }
+
+          $JobObj = [PSCustomObject]@{
+            id          = $Id
+            source      = "remotive"
+            platform    = "Remotive"
+            type        = if ($IsFreela) { "FREELA" } else { "CLT" }
+            company     = if ($Item.company_name) { ([string]$Item.company_name).Trim() } else { "Empresa Remota" }
+            title       = ([string]$Item.title).Trim()
+            model       = "Remoto"
+            location    = if ($Item.candidate_required_location) { ([string]$Item.candidate_required_location).Trim() } else { "Internacional" }
+            description = Clean-JobText ([string]$Item.description) 900
+            tags        = [string[]]$TagsList.ToArray()
+            salary      = if ($Item.salary) { [string]$Item.salary } else { "" }
+            publishedAt = if ($Item.publication_date) { [string]$Item.publication_date } else { "" }
+            url         = $Link
+          }
+          [void]$NormalizedJobs.Add($JobObj)
+          $Counts.remotive++
+        }
+      } elseif ($Src.kind -eq "github") {
+        $Items = if ($Payload -is [System.Array]) { $Payload } else { @() }
+        $RepoTag = ($Src.label -split ":")[1]
+        foreach ($Item in $Items) {
+          if (-not $Item -or $Item.pull_request -or -not $Item.id -or -not $Item.title) { continue }
+          $Id = "gh_" + [string]$Item.id
+          if (-not $SeenIds.Add($Id)) { continue }
+
+          $Link = [string]$Item.html_url
+          if ($Link -notmatch '^https?://') { continue }
+
+          $Labels = @()
+          if ($Item.labels) {
+            $Labels = @($Item.labels | ForEach-Object { [string]$_.name } | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+          }
+          $TitleStr = ([string]$Item.title).Trim()
+          $IsRemote = ($TitleStr + " " + ($Labels -join " ")) -match 'remoto|remote|home office'
+          $IsSP = ($TitleStr + " " + ($Labels -join " ")) -match 's[aã]o paulo|\bsp\b'
+          $ModelLabel = if ($IsRemote) { "Remoto" } elseif ($IsSP) { "Híbrido (SP)" } else { "Brasil" }
+          $IsFreela = ($TitleStr + " " + ($Labels -join " ")) -match 'freela|freelance|pj'
+
+          $JobObj = [PSCustomObject]@{
+            id          = $Id
+            source      = "github"
+            platform    = "GitHub ($RepoTag)"
+            type        = if ($IsFreela) { "FREELA" } else { "CLT" }
+            company     = "Comunidade $RepoTag"
+            title       = $TitleStr
+            model       = $ModelLabel
+            location    = if ($IsSP) { "São Paulo" } elseif ($IsRemote) { "Remoto" } else { "Brasil" }
+            description = Clean-JobText ([string]$Item.body) 900
+            tags        = [string[]]$Labels
+            salary      = ""
+            publishedAt = if ($Item.created_at) { [string]$Item.created_at } else { "" }
+            url         = $Link
+          }
+          [void]$NormalizedJobs.Add($JobObj)
+          $Counts.github++
+        }
+      }
+    } catch {
+      [void]$Errors.Add($Src.label)
+    }
+  }
+
+  $Http.Dispose()
+
+  return [PSCustomObject]@{
+    ok        = $true
+    fetchedAt = [DateTimeOffset]::Now.ToString("yyyy-MM-ddTHH:mm:sszzz")
+    sources   = $Counts
+    errors    = @($Errors)
+    jobs      = @($NormalizedJobs)
+  }
+}
+
 try {
   while ($true) {
     $Client = $Listener.AcceptTcpClient()
     $Client.ReceiveTimeout = 5000
-    $Client.SendTimeout = 5000
+    $Client.SendTimeout = 25000
     try {
       $Stream = $Client.GetStream()
       $HeaderMem = New-Object System.IO.MemoryStream
@@ -149,6 +393,17 @@ try {
           [System.IO.File]::WriteAllText($TempFile, $BodyText, $Utf8NoBom)
           Move-Item -Path $TempFile -Destination $DataFile -Force
           Send-HttpResponse $Stream 200 "OK" "application/json; charset=utf-8" ($Utf8NoBom.GetBytes('{"ok":true}'))
+        } else {
+          Send-HttpResponse $Stream 405 "Method Not Allowed" "application/json; charset=utf-8" ($Utf8NoBom.GetBytes('{"error":"Method not allowed"}'))
+        }
+        continue
+      }
+
+      if ($Path -eq "/api/radar/buscar") {
+        if ($Method -eq "GET") {
+          $Result = Invoke-RadarSearch
+          $JsonOut = $Result | ConvertTo-Json -Depth 6 -Compress
+          Send-HttpResponse $Stream 200 "OK" "application/json; charset=utf-8" ($Utf8NoBom.GetBytes($JsonOut))
         } else {
           Send-HttpResponse $Stream 405 "Method Not Allowed" "application/json; charset=utf-8" ($Utf8NoBom.GetBytes('{"error":"Method not allowed"}'))
         }

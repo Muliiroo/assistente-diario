@@ -2,6 +2,8 @@
 dados.json
 dados.json.tmp
 dados-assistente-*.json
+plano-cursos-dio.md
+trilha-dio-qa.csv
 
 # Variáveis de ambiente, chaves e credenciais
 .env

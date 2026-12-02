@@ -194,5 +194,76 @@
       "texto": "Usar o botão Exportar JSON para manter backups periódicos das anotações.",
       "tags": ["backup", "rotina"]
     }
-  ]
+  ],
+  "radar": {
+    "perfil": {
+      "resumo": "Profissional de TI em transição com foco em Suporte Técnico N1, Sistemas, QA Júnior e Web.",
+      "cargosAlvo": ["Suporte Técnico N1", "Help Desk", "Suporte a Sistemas", "QA Júnior"],
+      "habilidades": ["Suporte Técnico", "Atendimento", "SQL", "JavaScript", "HTML5", "CSS3", "Testes Manuais"],
+      "diferenciais": ["Experiência com atendimento e sistemas críticos"],
+      "modalidades": ["Remoto", "Híbrido (SP)"],
+      "localizacao": "São Paulo, SP",
+      "evitar": ["Sênior", "Gerente", "Diretor", "Vendas"],
+      "compatibilidadeMinima": 45,
+      "buscaAutomaticaAoAbrir": false
+    },
+    "ultimaBuscaEm": "",
+    "ultimaBuscaResumo": "",
+    "ocultadasIds": [],
+    "vagas": [
+      {
+        "id": "demo-v-1",
+        "source": "manual",
+        "platform": "LinkedIn",
+        "type": "CLT",
+        "company": "Empresa Exemplo Tech",
+        "title": "Analista de Suporte Técnico N1 Júnior",
+        "category": "Suporte Técnico / Help Desk",
+        "model": "Remoto",
+        "location": "Remoto",
+        "description": "Atendimento a chamados N1, diagnóstico em sistemas web e apoio a usuários.",
+        "note": "Vaga de demonstração",
+        "publishedAt": "2026-12-01",
+        "url": "https://www.linkedin.com/jobs/",
+        "compatibilidade": 88,
+        "motivosMatch": ["Alvo: Suporte Técnico N1", "Nível Júnior / N1", "Remoto compatível"],
+        "favorita": true,
+        "status": "nova"
+      },
+      {
+        "id": "demo-v-2",
+        "source": "manual",
+        "platform": "99Freelas",
+        "type": "FREELA",
+        "company": "Cliente Web Exemplo",
+        "title": "Landing Page responsiva em HTML, CSS e JavaScript",
+        "category": "Freela Web (HTML/CSS/JS)",
+        "model": "Remoto",
+        "location": "Remoto",
+        "description": "Criação de página institucional leve e formulário de contato.",
+        "note": "Projeto exemplo",
+        "publishedAt": "2026-12-01",
+        "url": "https://www.99freelas.com.br/",
+        "compatibilidade": 76,
+        "motivosMatch": ["Web JS/HTML/CSS", "Remoto compatível"],
+        "favorita": false,
+        "status": "nova"
+      }
+    ],
+    "candidaturas": [
+      {
+        "id": "demo-cand-1",
+        "vagaId": "demo-v-1",
+        "data": "2026-12-01",
+        "empresa": "Empresa Exemplo Tech",
+        "cargo": "Analista de Suporte Técnico N1 Júnior",
+        "categoria": "Suporte Técnico / Help Desk",
+        "modelo": "Remoto",
+        "plataforma": "LinkedIn",
+        "status": "Enviado",
+        "url": "https://www.linkedin.com/jobs/",
+        "nota": "Exemplo de rastreador"
+      }
+    ]
+  }
 }
