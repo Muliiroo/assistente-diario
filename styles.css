@@ -872,4 +872,366 @@ input:focus, select:focus, textarea:focus {
   .mobile-menu-btn { display: grid; place-items: center; }
   .charts-mini { grid-template-columns: 1fr; }
   .topbar, .content { padding-left: 16px; padding-right: 16px; }
+  .radar-toolbar { flex-direction: column; align-items: stretch; }
+  .radar-timer { justify-content: space-between; }
+  .radar-jobs-grid { grid-template-columns: 1fr; }
+}
+
+/* Radar de Vagas & Freelas */
+.radar-overview-card {
+  grid-column: 1 / -1;
+}
+
+.radar-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.radar-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.radar-timer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.radar-timer-display {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--emerald);
+  font-variant-numeric: tabular-nums;
+}
+
+.radar-web-query-row {
+  margin-top: 12px;
+}
+
+.radar-web-query-row input {
+  width: 100%;
+}
+
+.status-msg {
+  font-size: 12.5px;
+  color: var(--emerald);
+  margin-top: 8px;
+  min-height: 18px;
+}
+
+.status-msg.error {
+  color: var(--rose);
+}
+
+.portal-links-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.portal-pill {
+  text-decoration: none;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  color: var(--accent);
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.portal-pill:hover {
+  background: var(--bg-hover);
+  border-color: var(--accent);
+}
+
+.portal-pill.freela {
+  color: #c084fc;
+  border-color: rgba(168, 85, 247, 0.38);
+}
+
+.radar-profile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.radar-add-box,
+.radar-gemini-config {
+  padding: 14px;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  margin-bottom: 16px;
+}
+
+.checkbox-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.checkbox-inline input[type="checkbox"] {
+  width: auto;
+  accent-color: var(--accent);
+}
+
+.radar-filters-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+  align-items: center;
+}
+
+.radar-filters-row .search-input {
+  flex: 1;
+  min-width: 220px;
+  max-width: none;
+}
+
+.radar-jobs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  gap: 14px;
+}
+
+.radar-job-card {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: border-color 0.15s;
+}
+
+.radar-job-card:hover {
+  border-color: var(--border-strong);
+}
+
+.radar-job-card.is-freela {
+  border-left: 3px solid #a855f7;
+}
+
+.radar-job-card.is-applied {
+  opacity: 0.8;
+}
+
+.radar-job-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.match-pill-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.match-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.match-badge.high {
+  background: var(--emerald-soft);
+  color: var(--emerald);
+}
+
+.match-badge.mid {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.match-badge.low {
+  background: var(--rose-soft);
+  color: var(--rose);
+}
+
+.match-bar {
+  height: 5px;
+  width: 100%;
+  border-radius: 999px;
+  background: var(--bg-hover);
+  overflow: hidden;
+}
+
+.match-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+.match-bar-fill.high { background: var(--emerald); }
+.match-bar-fill.mid { background: var(--amber); }
+.match-bar-fill.low { background: var(--rose); }
+
+.icon-btn-mini {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-muted);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+}
+
+.icon-btn-mini.active {
+  color: var(--amber);
+  border-color: rgba(245, 158, 11, 0.45);
+}
+
+.reason-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.reason-chip {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--emerald-soft);
+  color: var(--emerald);
+  font-weight: 500;
+}
+
+.radar-job-desc {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  line-height: 1.45;
+  flex: 1;
+}
+
+.radar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+.radar-actions a {
+  text-decoration: none;
+}
+
+.radar-actions .del-btn {
+  margin-left: auto;
+}
+
+.radar-analysis-panel {
+  margin-top: 14px;
+  padding: 15px;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.radar-analysis-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.radar-analysis-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+}
+
+.radar-analysis-col {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+}
+
+.radar-analysis-col h4 {
+  font-size: 12.5px;
+  color: var(--accent);
+  margin-bottom: 6px;
+}
+
+.radar-analysis-col ul {
+  padding-left: 16px;
+  font-size: 12.5px;
+  display: grid;
+  gap: 4px;
+}
+
+.radar-tracker-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.radar-tracker-table th,
+.radar-tracker-table td {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+.radar-tracker-table th {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.radar-link {
+  color: var(--accent);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.radar-link:hover {
+  text-decoration: underline;
+}
+
+.radar-status-select {
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+.pill.ready {
+  background: var(--emerald-soft);
+  color: var(--emerald);
+}
+
+#radar-pitch-box {
+  width: 100%;
+  resize: vertical;
 }

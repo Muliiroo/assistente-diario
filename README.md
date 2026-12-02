@@ -9,6 +9,7 @@ Central de controle pessoal em HTML, CSS e JavaScript puro para organizar rotina
 - **Hábitos & Metas**: acompanhamento dos últimos 7 dias, sequência (*streak*) e barras de progresso para metas.
 - **Agenda & Lembretes**: compromissos, blocos de foco e lembretes por data e horário.
 - **Projetos & Estudos**: acompanhamento por área (`pessoal`, `trabalho`, `estudos`) e próximo passo.
+- **Radar de Vagas & Freelas**: busca ativa multi-fontes (Remotar BR, Jobicy, Remotive, GitHub Vagas BR e busca Web opcional via Gemini), pontuação automática de compatibilidade (`0–100%`) pelo perfil, assistente IA para propostas, timer de microbloco e rastreador de candidaturas integrado às metas e ao diário.
 - **Finanças Pessoais**: receitas, despesas e orçamento mensal.
 - **Diário & Ideias**: registros rápidos com humor, tipo e tags, além de atalho `Ctrl+K` para **Captura Rápida**.
 

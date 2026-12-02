@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://generativelanguage.googleapis.com https://remotive.com https://jobicy.com https://api.github.com; object-src 'none'; base-uri 'self'; form-action 'self';" />
   <meta name="referrer" content="no-referrer" />
   <title>Meu Dia — Central de Controle Pessoal</title>
   <link rel="stylesheet" href="styles.css" />
@@ -42,6 +42,11 @@
         <button class="nav-item" data-view="projetos">
           <span class="nav-icon">◫</span>
           <span>Projetos &amp; Estudos</span>
+        </button>
+        <button class="nav-item" data-view="radar">
+          <span class="nav-icon">🎯</span>
+          <span>Radar de Vagas</span>
+          <span class="nav-badge" id="badge-radar">0</span>
         </button>
         <button class="nav-item" data-view="financas">
           <span class="nav-icon">◈</span>
@@ -178,6 +183,17 @@
                   <div id="chart-financas-cat" class="svg-chart"></div>
                 </div>
               </div>
+            </div>
+
+            <div class="panel radar-overview-card" id="overview-radar-panel">
+              <div class="panel-header">
+                <h2>🎯 Radar de Vagas Compatíveis</h2>
+                <div style="display:flex;gap:6px;align-items:center">
+                  <button type="button" class="btn btn-ghost btn-sm" id="btn-overview-radar-search">Buscar agora</button>
+                  <button type="button" class="btn btn-ghost btn-sm" data-goto="radar">Abrir Radar →</button>
+                </div>
+              </div>
+              <div id="overview-radar" class="list-stack"></div>
             </div>
           </div>
         </section>
@@ -384,6 +400,276 @@
           </div>
         </section>
 
+        <!-- 8. RADAR DE VAGAS & FREELAS -->
+        <section class="view" id="view-radar">
+          <!-- KPIs do Radar -->
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-label">Oportunidades no Radar</div>
+              <div class="kpi-value" id="radar-kpi-total">0</div>
+              <div class="kpi-sub">Base ranqueada pelo seu perfil</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Alta Compatibilidade (≥ 70%)</div>
+              <div class="kpi-value text-emerald" id="radar-kpi-high">0</div>
+              <div class="kpi-sub">Vagas prioritárias para aplicar</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Candidaturas Registradas</div>
+              <div class="kpi-value" id="radar-kpi-cands">0</div>
+              <div class="kpi-sub">Sincronizado com metas e diário</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Última Varredura</div>
+              <div class="kpi-value" id="radar-kpi-last">Nunca</div>
+              <div class="kpi-sub">Remotar BR · Jobicy · Remotive · GitHub</div>
+            </div>
+          </div>
+
+          <!-- Barra de Busca Ativa & Timer -->
+          <div class="panel">
+            <div class="radar-toolbar">
+              <div class="radar-toolbar-actions">
+                <button type="button" class="btn btn-primary" id="btn-radar-search-now">🔄 Buscar Vagas Compatíveis</button>
+                <button type="button" class="btn btn-ghost" id="btn-radar-search-web">✨ Buscar na Web (Gemini)</button>
+                <button type="button" class="btn btn-ghost" id="btn-radar-open-portals">Abrir Top 3 Portais ↗</button>
+                <button type="button" class="btn btn-ghost" id="btn-radar-toggle-profile">⚙ Perfil de Compatibilidade</button>
+              </div>
+              <div class="radar-timer">
+                <div>
+                  <div class="kpi-sub" style="font-size:10.5px;letter-spacing:0.06em">MICROBLOCO 2</div>
+                  <div class="radar-timer-display" id="radar-timer-display">25:00</div>
+                </div>
+                <button type="button" class="btn btn-primary btn-sm" id="btn-radar-timer-toggle">Iniciar</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-radar-timer-reset">Zerar</button>
+              </div>
+            </div>
+            <div class="radar-web-query-row">
+              <input type="text" id="radar-web-query" placeholder="Foco opcional para busca Web IA (ex.: Suporte N1 São Paulo, Tasy, QA Júnior remoto)..." />
+            </div>
+            <div class="status-msg" id="radar-api-status"></div>
+            <div class="portal-links-row" id="radar-portal-links"></div>
+          </div>
+
+          <!-- Perfil de Compatibilidade (retrátil) -->
+          <div class="panel hidden" id="radar-profile-panel">
+            <div class="panel-header">
+              <h2>Perfil Usado no Cálculo de Compatibilidade</h2>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-radar-profile-reset">Restaurar padrão</button>
+            </div>
+            <form id="form-radar-profile" class="modal-form">
+              <label class="field-label">Resumo profissional
+                <textarea id="rp-resumo" rows="2"></textarea>
+              </label>
+              <div class="radar-profile-grid">
+                <label class="field-label">Cargos-alvo (separados por vírgula)
+                  <input type="text" id="rp-cargos" />
+                </label>
+                <label class="field-label">Habilidades &amp; stack (separadas por vírgula)
+                  <input type="text" id="rp-skills" />
+                </label>
+                <label class="field-label">Diferenciais (separados por vírgula)
+                  <input type="text" id="rp-diferenciais" />
+                </label>
+                <label class="field-label">Termos a evitar (separados por vírgula)
+                  <input type="text" id="rp-evitar" />
+                </label>
+                <label class="field-label">Localização base
+                  <input type="text" id="rp-local" />
+                </label>
+                <label class="field-label">Compatibilidade mínima ao buscar (%)
+                  <input type="number" id="rp-min-score" min="0" max="95" value="45" />
+                </label>
+              </div>
+              <label class="checkbox-inline">
+                <input type="checkbox" id="rp-auto-search" checked />
+                <span>Buscar novas vagas automaticamente ao abrir o painel (intervalo de 2h)</span>
+              </label>
+              <div class="modal-actions">
+                <button type="submit" class="btn btn-primary">Salvar Perfil &amp; Recalcular Match</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Lista de Oportunidades & Filtros -->
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Oportunidades Ranqueadas (<span id="radar-job-count">0</span>)</h2>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-radar-toggle-add">+ Adicionar Vaga Manual</button>
+            </div>
+
+            <form id="form-radar-add" class="radar-add-box hidden">
+              <div class="radar-profile-grid">
+                <select id="ra-type">
+                  <option value="CLT">Vaga CLT</option>
+                  <option value="FREELA">Projeto Freela</option>
+                </select>
+                <input type="text" id="ra-company" placeholder="Empresa ou cliente *" required />
+                <input type="text" id="ra-title" placeholder="Cargo ou escopo *" required />
+                <select id="ra-category">
+                  <option value="Suporte Técnico / Help Desk">Suporte Técnico / Help Desk</option>
+                  <option value="Suporte a Sistemas / Implantação">Suporte a Sistemas / Implantação</option>
+                  <option value="QA &amp; Qualidade de Software">QA &amp; Qualidade de Software</option>
+                  <option value="Dev Web Júnior (HTML/CSS/JS)">Dev Web Júnior (HTML/CSS/JS)</option>
+                  <option value="Freela Suporte / Dados">Freela Suporte / Dados</option>
+                  <option value="Freela Web (HTML/CSS/JS)">Freela Web (HTML/CSS/JS)</option>
+                </select>
+                <select id="ra-model">
+                  <option value="Remoto">Remoto</option>
+                  <option value="Híbrido (SP)">Híbrido (SP)</option>
+                  <option value="Presencial (SP)">Presencial (SP)</option>
+                </select>
+                <input type="url" id="ra-url" placeholder="https://link-da-vaga..." />
+              </div>
+              <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+                <input type="text" id="ra-note" placeholder="Observações (salário, requisitos, contato)..." style="flex:1;min-width:220px" />
+                <button type="submit" class="btn btn-primary">Salvar Vaga</button>
+              </div>
+            </form>
+
+            <div class="filter-row">
+              <div class="chip-group" id="radar-mode-tabs">
+                <button type="button" class="chip active" data-mode="ALL">Tudo (CLT + Freelas)</button>
+                <button type="button" class="chip" data-mode="CLT">Somente CLT</button>
+                <button type="button" class="chip" data-mode="FREELA">Somente Freelas</button>
+              </div>
+              <div class="chip-group" id="radar-status-tabs">
+                <button type="button" class="chip active" data-status="ativas">Abertas</button>
+                <button type="button" class="chip" data-status="favoritas">Favoritas</button>
+                <button type="button" class="chip" data-status="candidatadas">Já Candidatadas</button>
+              </div>
+            </div>
+
+            <div class="radar-filters-row">
+              <input type="search" id="radar-search-input" placeholder="Filtrar por cargo, empresa ou stack..." class="search-input" />
+              <select id="radar-filter-role" class="select-sm">
+                <option value="ALL">Todas as frentes</option>
+                <option value="Suporte Técnico / Help Desk">Suporte Técnico / Help Desk</option>
+                <option value="Suporte a Sistemas / Implantação">Suporte a Sistemas / Implantação</option>
+                <option value="QA &amp; Qualidade de Software">QA &amp; Qualidade de Software</option>
+                <option value="Dev Web Júnior (HTML/CSS/JS)">Dev Web Júnior</option>
+                <option value="Freela Suporte / Dados">Freela Suporte / Dados</option>
+                <option value="Freela Web (HTML/CSS/JS)">Freela Web</option>
+              </select>
+              <select id="radar-filter-loc" class="select-sm">
+                <option value="ALL">São Paulo + Remoto</option>
+                <option value="Remoto">Somente Remoto</option>
+                <option value="São Paulo">São Paulo (SP)</option>
+              </select>
+              <select id="radar-filter-score" class="select-sm">
+                <option value="0">Qualquer match</option>
+                <option value="45" selected>Match ≥ 45%</option>
+                <option value="60">Match ≥ 60%</option>
+                <option value="75">Match ≥ 75%</option>
+              </select>
+              <select id="radar-filter-time" class="select-sm" title="Recência nos links rápidos do LinkedIn">
+                <option value="r86400">LinkedIn: 24h</option>
+                <option value="r259200">LinkedIn: 3 dias</option>
+                <option value="r604800">LinkedIn: 7 dias</option>
+              </select>
+            </div>
+
+            <div id="radar-jobs-grid" class="radar-jobs-grid"></div>
+          </div>
+
+          <!-- Assistente Gemini & Analisador de Vaga -->
+          <div class="panel" id="radar-gemini-panel">
+            <div class="panel-header">
+              <h2>✨ Assistente Gemini (Análise de Vaga + URL Context)</h2>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                <span class="pill pill-neutral" id="radar-gemini-badge">Configurar API Key</span>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-radar-gemini-config">⚙ Chave &amp; Modelo</button>
+              </div>
+            </div>
+
+            <div id="radar-gemini-config-box" class="radar-gemini-config hidden">
+              <div class="radar-profile-grid">
+                <label class="field-label">Gemini API Key (salva só neste navegador)
+                  <input type="password" id="radar-gemini-key" placeholder="AIza..." autocomplete="off" />
+                </label>
+                <label class="field-label">Modelo Gemini
+                  <select id="radar-gemini-model">
+                    <option value="gemini-4-hydrogen">gemini-4-hydrogen (Padrão rápido)</option>
+                    <option value="gemini-4-argon">gemini-4-argon (Raciocínio)</option>
+                    <option value="gemini-4-neon">gemini-4-neon (Máxima precisão)</option>
+                  </select>
+                </label>
+              </div>
+              <label class="checkbox-inline" style="margin-top:8px">
+                <input type="checkbox" id="radar-gemini-remember" />
+                <span>Lembrar chave neste navegador (localStorage)</span>
+              </label>
+              <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+                <button type="button" class="btn btn-primary btn-sm" id="btn-radar-gemini-save">Salvar Config IA</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-radar-gemini-clear-key">Limpar Chave</button>
+              </div>
+            </div>
+
+            <div class="modal-form">
+              <textarea id="radar-gemini-job-input" rows="3" placeholder="Cole a descrição de uma vaga CLT (LinkedIn, Gupy) ou briefing freela para analisar seu fit e gerar proposta..."></textarea>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+                <input type="url" id="radar-gemini-job-url" placeholder="Link opcional da vaga (lido via URL Context)..." style="flex:1;min-width:240px" />
+                <label class="checkbox-inline">
+                  <input type="checkbox" id="radar-gemini-use-url" checked />
+                  <span>Ler link com URL Context</span>
+                </label>
+                <button type="button" class="btn btn-primary" id="btn-radar-gemini-analyze">✨ Analisar &amp; Gerar Proposta</button>
+                <button type="button" class="btn btn-ghost" id="btn-radar-gemini-clear">Limpar</button>
+              </div>
+            </div>
+            <div class="status-msg" id="radar-gemini-status"></div>
+            <div id="radar-analysis-result" class="radar-analysis-panel hidden"></div>
+          </div>
+
+          <!-- Editor & Refinamento de Mensagem/Proposta -->
+          <div class="panel" id="radar-pitch-panel">
+            <div class="panel-header">
+              <h2>Mensagem / Proposta Pronta</h2>
+              <div style="display:flex;gap:6px">
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-radar-pitch-clt">Modelo CLT</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-radar-pitch-freela">Modelo Freela</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btn-radar-copy-pitch">Copiar Texto</button>
+              </div>
+            </div>
+            <textarea id="radar-pitch-box" rows="4"></textarea>
+            <div class="chip-group" id="radar-refine-chips" style="margin-top:10px">
+              <button type="button" class="chip" data-radar-refine data-refine-prompt="Deixe a mensagem mais curta e direta (máximo 3 a 4 linhas).">Mais curta</button>
+              <button type="button" class="chip" data-radar-refine data-refine-prompt="Destaque mais a parte técnica: diagnóstico, sistemas, SQL/planilhas e HTML/CSS/JS.">Mais técnica</button>
+              <button type="button" class="chip" data-radar-refine data-refine-prompt="Use tom consultivo focado em entender e resolver o problema do cliente.">Tom consultivo</button>
+              <button type="button" class="chip" data-radar-refine data-refine-prompt="Destaque os 4 anos e 8 meses na SPDM com sistemas da Secretaria de Saúde e média de 8 atendimentos/hora.">Destacar SPDM</button>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+              <input type="text" id="radar-refine-input" placeholder="Ou peça um ajuste específico ao Gemini..." style="flex:1;min-width:220px" />
+              <button type="button" class="btn btn-primary btn-sm" id="btn-radar-refine-custom" data-radar-refine>✨ Refinar com IA</button>
+            </div>
+            <div class="status-msg" id="radar-refine-status"></div>
+          </div>
+
+          <!-- Rastreador de Candidaturas -->
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Rastreador de Candidaturas (<span id="radar-tracker-count">0</span>)</h2>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-radar-export-tsv">Copiar TSV (Google Sheets)</button>
+            </div>
+            <div class="table-scroll">
+              <table class="radar-tracker-table">
+                <thead>
+                  <tr>
+                    <th>Data</th>
+                    <th>Empresa / Cliente</th>
+                    <th>Cargo / Escopo</th>
+                    <th>Modelo</th>
+                    <th>Plataforma</th>
+                    <th>Status</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="radar-tracker-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
       </div>
     </main>
   </div>
@@ -448,6 +734,8 @@
 
   <div class="toast hidden" id="toast"></div>
 
+  <script src="gemini-assistant.js"></script>
+  <script src="radar.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
