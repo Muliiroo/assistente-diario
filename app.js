@@ -18,7 +18,8 @@
     agenda: [],
     projetos: [],
     financas: { orcamentoMensal: 3500, transacoes: [] },
-    diario: []
+    diario: [],
+    radar: window.MeuDiaRadar ? structuredClone(window.MeuDiaRadar.DEFAULT_RADAR) : { vagas: [], candidaturas: [] }
   };
 
   let state = structuredClone(DEFAULT_DATA);
@@ -37,6 +38,7 @@
     habitos: "Hábitos & Metas",
     agenda: "Agenda & Lembretes",
     projetos: "Projetos & Estudos",
+    radar: "Radar de Vagas & Freelas",
     financas: "Finanças Pessoais",
     diario: "Diário & Ideias"
   };
@@ -157,6 +159,9 @@
     data.agenda = Array.isArray(src.agenda) ? src.agenda : [];
     data.projetos = Array.isArray(src.projetos) ? src.projetos : [];
     data.diario = Array.isArray(src.diario) ? src.diario : [];
+    data.radar = window.MeuDiaRadar
+      ? window.MeuDiaRadar.normalizeRadar(src.radar)
+      : (src.radar || {});
     return data;
   }
 
@@ -628,6 +633,7 @@
     renderProjetos();
     renderFinancas();
     renderDiario();
+    if (window.MeuDiaRadar) window.MeuDiaRadar.render();
   }
 
   /* ---------- Navigation & Events ---------- */
@@ -1075,8 +1081,24 @@
   }
 
   /* ---------- Init ---------- */
+  if (window.MeuDiaRadar) {
+    window.MeuDiaRadar.init({
+      getState: () => state,
+      saveData,
+      showToast,
+      todayISO,
+      nowTime,
+      uid,
+      esc,
+      fmtDateBR,
+      switchView,
+      isLocalServerHost
+    });
+  }
   bindEvents();
-  loadData(true);
+  loadData(true).then(() => {
+    if (window.MeuDiaRadar) window.MeuDiaRadar.maybeAutoSearch();
+  });
   if (isLocalServerHost()) {
     setInterval(() => loadData(false), 4000);
   }
