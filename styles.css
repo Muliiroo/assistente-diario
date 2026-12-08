@@ -1235,3 +1235,67 @@ input:focus, select:focus, textarea:focus {
   width: 100%;
   resize: vertical;
 }
+
+/* ---------- Assistente Local & Rotinas ---------- */
+.assist-cmd-card {
+  margin-bottom: 18px;
+}
+
+.assist-cmd-form {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.assist-cmd-form input[type="text"] {
+  flex: 1;
+  min-width: 240px;
+}
+
+.assist-shortcuts {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.assist-preview-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+  align-items: center;
+}
+
+.assist-preview-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  font-size: 12.5px;
+}
+
+.assist-routine-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 14px;
+}
+
+.assist-steps-list {
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.assist-steps-list code {
+  color: var(--text);
+  background: var(--bg);
+  padding: 1px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+}

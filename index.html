@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://generativelanguage.googleapis.com https://remotive.com https://jobicy.com https://api.github.com; object-src 'none'; base-uri 'self'; form-action 'self';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://generativelanguage.googleapis.com https://remotive.com https://jobicy.com https://api.github.com http://127.0.0.1:3848; object-src 'none'; base-uri 'self'; form-action 'self';" />
   <meta name="referrer" content="no-referrer" />
   <title>Meu Dia — Central de Controle Pessoal</title>
   <link rel="stylesheet" href="styles.css" />
@@ -24,6 +24,10 @@
         <button class="nav-item active" data-view="visao-geral">
           <span class="nav-icon">◈</span>
           <span>Visão Geral</span>
+        </button>
+        <button class="nav-item" data-view="assistente">
+          <span class="nav-icon">⚡</span>
+          <span>Assistente &amp; Rotinas</span>
         </button>
         <button class="nav-item" data-view="tarefas">
           <span class="nav-icon">☑</span>
@@ -115,6 +119,26 @@
             <p class="focus-text" id="focus-text"></p>
           </div>
 
+          <!-- Comando Rápido Local (100% sem IA) -->
+          <div class="panel assist-cmd-card">
+            <div class="panel-header">
+              <h2>⚡ Comando Rápido (Preenche dados.json automaticamente)</h2>
+              <div class="assist-shortcuts">
+                <button type="button" class="btn btn-ghost btn-sm" data-overview-shortcut="briefing">☀️ Briefing</button>
+                <button type="button" class="btn btn-ghost btn-sm" data-overview-shortcut="noturna">🌙 Revisão</button>
+                <button type="button" class="btn btn-ghost btn-sm" data-overview-shortcut="semanal">📊 Semanal</button>
+                <button type="button" class="btn btn-ghost btn-sm" data-overview-shortcut="gmail">✉️ Gmail</button>
+                <button type="button" class="btn btn-ghost btn-sm" data-overview-shortcut="sheets">📗 Sheets</button>
+              </div>
+            </div>
+            <form id="form-overview-cmd" class="assist-cmd-form">
+              <input type="text" id="overview-cmd-input" placeholder='Ex.: "gastei 35 no almoço, fiz Duolingo e reunião amanhã às 14h no Teams"' autocomplete="off" />
+              <button type="submit" class="btn btn-primary">Executar</button>
+              <button type="button" class="btn btn-ghost" id="btn-overview-cmd-undo" disabled>Desfazer</button>
+            </form>
+            <div id="overview-cmd-preview" class="assist-preview-list"></div>
+          </div>
+
           <!-- KPI Grid -->
           <div class="kpi-grid">
             <div class="kpi-card">
@@ -195,6 +219,45 @@
               </div>
               <div id="overview-radar" class="list-stack"></div>
             </div>
+          </div>
+        </section>
+
+        <!-- 1.5 ASSISTENTE LOCAL & ROTINAS -->
+        <section class="view" id="view-assistente">
+          <div class="panel">
+            <div class="panel-header">
+              <h2>⚡ Comando em Linguagem Natural (100% Local)</h2>
+              <span class="pill ready">Sem IA · Instantâneo</span>
+            </div>
+            <form id="form-assist-cmd" class="assist-cmd-form">
+              <input type="text" id="assist-cmd-input" placeholder='Digite uma ou várias ações (ex.: "gastei 42 no uber, concluí testes na DIO e preciso enviar currículo sexta")' autocomplete="off" />
+              <button type="submit" class="btn btn-primary">Executar</button>
+              <button type="button" class="btn btn-ghost" id="btn-assist-cmd-undo" disabled>Desfazer</button>
+            </form>
+            <div id="assist-cmd-preview" class="assist-preview-list" style="margin-top:10px"></div>
+            <div class="chip-group" style="margin-top:10px">
+              <button type="button" class="chip" data-assist-example="gastei 35 no almoço e fiz Duolingo hoje">Gasto + Hábito</button>
+              <button type="button" class="chip" data-assist-example="recebi 250 do freela e concluí testes de software">Receita + Concluir tarefa</button>
+              <button type="button" class="chip" data-assist-example="entrevista amanhã às 15h no Teams">Agenda com horário</button>
+              <button type="button" class="chip" data-assist-example="preciso limpar perfil no LinkedIn prioridade alta sexta">Tarefa com prazo</button>
+              <button type="button" class="chip" data-assist-example="ideia: criar filtro por stack no radar de vagas">Ideia no Diário</button>
+            </div>
+          </div>
+
+          <div class="chip-group" style="margin-bottom:14px">
+            <button type="button" class="chip active" data-assist-tab="briefing">☀️ Briefing Matinal</button>
+            <button type="button" class="chip" data-assist-tab="noturna">🌙 Revisão Noturna</button>
+            <button type="button" class="chip" data-assist-tab="semanal">📊 Resumo Semanal</button>
+            <button type="button" class="chip" data-assist-tab="google">🔗 Gmail &amp; Sheets</button>
+          </div>
+
+          <div id="assist-tab-content"></div>
+
+          <div class="panel" style="margin-top:14px">
+            <div class="panel-header">
+              <h3>Histórico de Comandos desta Sessão</h3>
+            </div>
+            <div id="assist-cmd-history" class="list-stack"></div>
           </div>
         </section>
 
@@ -682,13 +745,15 @@
         <button class="icon-btn" id="btn-close-quick">✕</button>
       </div>
       <div class="chip-group" id="quick-type-tabs" style="margin-bottom:14px">
-        <button class="chip active" data-qtype="tarefa">Tarefa</button>
+        <button class="chip active" data-qtype="auto">⚡ Automático</button>
+        <button class="chip" data-qtype="tarefa">Tarefa</button>
         <button class="chip" data-qtype="despesa">Gasto</button>
         <button class="chip" data-qtype="agenda">Compromisso</button>
         <button class="chip" data-qtype="diario">Ideia / Ação</button>
       </div>
       <form id="form-quick" class="modal-form">
-        <input type="text" id="q-texto" placeholder="O que você precisa registrar agora?" required autofocus />
+        <input type="text" id="q-texto" placeholder="Ex.: gastei 35 no almoço, fiz Duolingo ou preciso entregar X sexta" required autofocus />
+        <div id="q-auto-preview" class="assist-preview-list"></div>
         <div id="q-extra-valor" class="hidden">
           <input type="number" step="0.01" min="0.01" id="q-valor" placeholder="Valor em R$ (ex: 45.90)" />
         </div>
@@ -736,6 +801,7 @@
 
   <script src="gemini-assistant.js"></script>
   <script src="radar.js"></script>
+  <script src="assistente-local.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

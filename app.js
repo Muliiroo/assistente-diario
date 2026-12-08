@@ -30,10 +30,11 @@
   let filterTaskStatus = "todas";
   let filterTaskPrio = "todas";
   let filterProjectArea = "todos";
-  let quickType = "tarefa";
+  let quickType = "auto";
 
   const VIEW_TITLES = {
     "visao-geral": "Visão Geral",
+    assistente: "Assistente Local & Rotinas",
     tarefas: "Tarefas & Ações",
     habitos: "Hábitos & Metas",
     agenda: "Agenda & Lembretes",
@@ -634,6 +635,7 @@
     renderFinancas();
     renderDiario();
     if (window.MeuDiaRadar) window.MeuDiaRadar.render();
+    if (window.MeuDiaAssistente) window.MeuDiaAssistente.render();
   }
 
   /* ---------- Navigation & Events ---------- */
@@ -920,8 +922,24 @@
 
     // Quick Capture Modal
     const modalQuick = document.getElementById("modal-quick");
+    const renderQuickPreview = () => {
+      const box = document.getElementById("q-auto-preview");
+      if (!box) return;
+      if (quickType !== "auto" || !window.MeuDiaAssistente) {
+        box.classList.add("hidden");
+        box.innerHTML = "";
+        return;
+      }
+      box.classList.remove("hidden");
+      const val = document.getElementById("q-texto").value;
+      const actions = window.MeuDiaAssistente.parseNaturalInput(val, state);
+      box.innerHTML = actions.length
+        ? actions.map(a => `<div class="assist-preview-chip"><span class="pill pill-alta">${esc(a.label)}</span><span>${esc(a.summary)}</span></div>`).join("")
+        : `<span class="kpi-sub">Modo automático: reconhece gastos, receitas, tarefas, conclusão de tarefas, hábitos, agenda e diário.</span>`;
+    };
     const openQuick = () => {
       modalQuick.classList.remove("hidden");
+      renderQuickPreview();
       document.getElementById("q-texto").focus();
     };
     const closeQuick = () => modalQuick.classList.add("hidden");
@@ -929,6 +947,7 @@
     document.getElementById("btn-open-quick").addEventListener("click", openQuick);
     document.getElementById("btn-close-quick").addEventListener("click", closeQuick);
     document.getElementById("btn-cancel-quick").addEventListener("click", closeQuick);
+    document.getElementById("q-texto").addEventListener("input", renderQuickPreview);
 
     document.getElementById("quick-type-tabs").addEventListener("click", e => {
       const btn = e.target.closest(".chip");
@@ -937,12 +956,26 @@
       e.currentTarget.querySelectorAll(".chip").forEach(c => c.classList.toggle("active", c === btn));
       document.getElementById("q-extra-valor").classList.toggle("hidden", quickType !== "despesa");
       document.getElementById("q-extra-hora").classList.toggle("hidden", quickType !== "agenda");
+      renderQuickPreview();
     });
 
     document.getElementById("form-quick").addEventListener("submit", e => {
       e.preventDefault();
       const texto = document.getElementById("q-texto").value.trim();
       if (!texto) return;
+
+      if (quickType === "auto" && window.MeuDiaAssistente) {
+        const actions = window.MeuDiaAssistente.parseNaturalInput(texto, state);
+        if (!actions.length) {
+          showToast("Não reconheci ações nessa frase.");
+          return;
+        }
+        window.MeuDiaAssistente.applyParsedActions(actions, texto);
+        e.target.reset();
+        renderQuickPreview();
+        closeQuick();
+        return;
+      }
 
       if (quickType === "tarefa") {
         state.tarefas.unshift({
@@ -1091,6 +1124,22 @@
       uid,
       esc,
       fmtDateBR,
+      switchView,
+      isLocalServerHost
+    });
+  }
+  if (window.MeuDiaAssistente) {
+    window.MeuDiaAssistente.init({
+      getState: () => state,
+      saveData,
+      showToast,
+      todayISO,
+      nowTime,
+      uid,
+      esc,
+      fmtDateBR,
+      fmtMoney,
+      habitStreak,
       switchView,
       isLocalServerHost
     });
