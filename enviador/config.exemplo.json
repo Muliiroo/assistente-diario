@@ -1,0 +1,16 @@
+{
+  "navegador": "chrome",
+  "curriculoPdf": "C:\\Users\\muril\\Documentos\\curriculo.pdf",
+  "confirmarAntesDeEnviar": false,
+  "perfil": {
+    "nome": "Murilo ...",
+    "email": "",
+    "telefone": "",
+    "linkedin": "",
+    "github": "",
+    "portfolio": "",
+    "cidade": "São Paulo, SP",
+    "pretensaoSalarial": ""
+  },
+  "cartaPadrao": "Olá! Tenho interesse na vaga de {cargo} na {empresa}. Graduando em ADS (FMU), com 4 anos e 8 meses de experiência em suporte e atendimento de alto volume na SPDM, SQL, JavaScript e testes. Fico à disposição para conversar."
+}

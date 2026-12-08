@@ -30,6 +30,7 @@
       "APIs REST",
       "Testes Manuais / QA",
       "Excel / Google Sheets",
+      "Power BI",
       "Git / GitHub",
       "PowerShell"
     ],
@@ -37,7 +38,8 @@
       "4a 8m SPDM (Saúde SP)",
       "8 atendimentos/hora",
       "ADS FMU Dez/2026",
-      "Certificados DIO QA"
+      "Certificados DIO QA",
+      "Power BI Completo (Udemy, 10h)"
     ],
     modalidades: ["Remoto", "Híbrido (SP)", "Presencial (SP)"],
     localizacao: "São Paulo, SP",
@@ -979,6 +981,36 @@
   }
 
   /* ---------- Integração com Metas, Tarefas e Diário ---------- */
+  // Envio automático com 1 clique via robô local (enviador/, porta 3848)
+  const ENVIADOR_URL = "http://127.0.0.1:3848";
+  async function sendOneClick(jobId, btnEl) {
+    const radar = getRadar();
+    const job = radar.vagas.find((j) => j.id === jobId);
+    if (!job) return;
+    if (!confirm(`Enviar candidatura automaticamente?\n\n${job.title} — ${job.company}`)) return;
+    const original = btnEl ? btnEl.textContent : "";
+    if (btnEl) { btnEl.disabled = true; btnEl.textContent = "Enviando..."; }
+    try {
+      const resp = await fetch(`${ENVIADOR_URL}/enviar`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ job: { id: job.id, url: job.url, title: job.title, company: job.company } })
+      });
+      const result = await resp.json();
+      if (result.status === "enviado") {
+        await registerApplication(jobId);
+        alert("✅ " + result.mensagem);
+      } else {
+        alert("⚠️ " + (result.mensagem || "Não foi possível concluir.") +
+          "\n\nSe você concluir o envio manualmente, use 'Registrar Envio'.");
+      }
+    } catch (e) {
+      alert("Robô enviador offline. Abra enviador\\iniciar-enviador.bat e tente de novo.");
+    } finally {
+      if (btnEl) { btnEl.disabled = false; btnEl.textContent = original; }
+    }
+  }
+
   async function registerApplication(jobId) {
     const radar = getRadar();
     const state = bridge.getState();
@@ -1280,7 +1312,8 @@
                 <div class="radar-actions">
                   <a class="btn btn-primary btn-sm" href="${safeHref(j.url)}" target="_blank" rel="noopener">Abrir ↗</a>
                   <button type="button" class="btn btn-ghost btn-sm" data-radar-action="pitch-ia" data-id="${esc(j.id)}">✨ Proposta IA</button>
-                  <button type="button" class="btn btn-ghost btn-sm" data-radar-action="create-task" data-id="${esc(j.id)}">+ Tarefa</button>
+                  <button type="button" class="btn btn-primary btn-sm" data-radar-action="send-one-click" data-id="${esc(j.id)}" ${isApplied ? "disabled" : ""}>🚀 Enviar (1 clique)</button>
+                <button type="button" class="btn btn-ghost btn-sm" data-radar-action="create-task" data-id="${esc(j.id)}">+ Tarefa</button>
                   <button type="button" class="btn btn-ghost btn-sm" data-radar-action="apply" data-id="${esc(j.id)}" ${isApplied ? "disabled" : ""}>${isApplied ? "✓ Candidatado" : "Registrar Envio"}</button>
                   <button type="button" class="del-btn" data-radar-action="hide-job" data-id="${esc(j.id)}" title="Descartar vaga">✕</button>
                 </div>
@@ -1551,6 +1584,8 @@
         await bridge.saveData("Vaga descartada do Radar");
       } else if (action === "apply") {
         await registerApplication(id);
+      } else if (action === "send-one-click") {
+        await sendOneClick(id, btn);
       } else if (action === "create-task") {
         await createTaskFromJob(id);
       } else if (action === "pitch-ia") {
