@@ -9,10 +9,11 @@ Add-Type -AssemblyName System.Net.Http
 $Root = [System.IO.Path]::GetFullPath((Split-Path -Parent $MyInvocation.MyCommand.Path))
 $RootWithSep = $Root.TrimEnd('\', '/') + [System.IO.Path]::DirectorySeparatorChar
 $DataFile = Join-Path $Root "dados.json"
+$GoogleBridgeFile = Join-Path $Root "google-bridge.json"
 $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 $MaxBodyBytes = 2097152
 
-$AllowedFiles = @("index.html", "styles.css", "app.js", "radar.js", "gemini-assistant.js", "dados.exemplo.json")
+$AllowedFiles = @("index.html", "styles.css", "app.js", "radar.js", "gemini-assistant.js", "assistente-local.js", "dados.exemplo.json", "google-apps-script\code.gs")
 $AllowedHosts = @("127.0.0.1:$Port", "localhost:$Port")
 $AllowedOrigins = @("http://127.0.0.1:$Port", "http://localhost:$Port")
 
@@ -21,6 +22,7 @@ $MimeTypes = @{
   ".css"  = "text/css; charset=utf-8"
   ".js"   = "application/javascript; charset=utf-8"
   ".json" = "application/json; charset=utf-8"
+  ".gs"   = "text/plain; charset=utf-8"
   ".svg"  = "image/svg+xml"
   ".png"  = "image/png"
   ".ico"  = "image/x-icon"
@@ -42,7 +44,7 @@ Write-Host "  Pressione Ctrl+C para encerrar." -ForegroundColor DarkGray
 Write-Host "====================================================" -ForegroundColor Cyan
 
 function Send-HttpResponse($Stream, [int]$StatusCode, [string]$StatusText, [string]$ContentType, [byte[]]$BodyBytes) {
-  $CspValue = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://generativelanguage.googleapis.com https://remotive.com https://jobicy.com https://api.github.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+  $CspValue = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://generativelanguage.googleapis.com https://remotive.com https://jobicy.com https://api.github.com http://127.0.0.1:3848; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
   $Header = "HTTP/1.1 $StatusCode $StatusText`r`n" +
             "Content-Type: $ContentType`r`n" +
             "Content-Length: $($BodyBytes.Length)`r`n" +
@@ -315,6 +317,54 @@ function Invoke-RadarSearch {
   }
 }
 
+function Get-GoogleBridgeConfig {
+  if (-not (Test-Path $GoogleBridgeFile -PathType Leaf)) {
+    return $null
+  }
+  try {
+    $Raw = [System.IO.File]::ReadAllText($GoogleBridgeFile, $Utf8NoBom)
+    return ($Raw | ConvertFrom-Json)
+  } catch {
+    return $null
+  }
+}
+
+function Invoke-GoogleBridgeRequest([string]$Action, [string]$HttpMethod = "GET", [string]$JsonBody = "") {
+  $Cfg = Get-GoogleBridgeConfig
+  if (-not $Cfg -or [string]::IsNullOrWhiteSpace($Cfg.webAppUrl) -or [string]::IsNullOrWhiteSpace($Cfg.token)) {
+    return @{ status = 400; body = '{"ok":false,"error":"Ponte Google nao configurada. Preencha URL e Token na aba Gmail & Sheets."}' }
+  }
+
+  $BaseUrl = [string]$Cfg.webAppUrl
+  $Sep = if ($BaseUrl.Contains("?")) { "&" } else { "?" }
+  $TargetUrl = "{0}{1}action={2}&token={3}" -f $BaseUrl, $Sep, [System.Uri]::EscapeDataString($Action), [System.Uri]::EscapeDataString([string]$Cfg.token)
+
+  $Handler = New-Object System.Net.Http.HttpClientHandler
+  $Handler.AllowAutoRedirect = $true
+  $Http = New-Object System.Net.Http.HttpClient($Handler)
+  $Http.Timeout = [TimeSpan]::FromSeconds(18)
+
+  try {
+    if ($HttpMethod -eq "POST") {
+      $Content = New-Object System.Net.Http.StringContent($JsonBody, $Utf8NoBom, "application/json")
+      $Resp = $Http.PostAsync($TargetUrl, $Content).GetAwaiter().GetResult()
+    } else {
+      $Resp = $Http.GetAsync($TargetUrl).GetAwaiter().GetResult()
+    }
+    $RespText = $Resp.Content.ReadAsStringAsync().GetAwaiter().GetResult()
+    if ([string]::IsNullOrWhiteSpace($RespText)) {
+      return @{ status = 502; body = '{"ok":false,"error":"Resposta vazia do Google Apps Script."}' }
+    }
+    return @{ status = [int]$Resp.StatusCode; body = $RespText }
+  } catch {
+    $ErrMsg = ($_.Exception.Message -replace '"', "'")
+    return @{ status = 502; body = "{`"ok`":false,`"error`":`"Falha ao conectar ao Google Apps Script: $ErrMsg`"}" }
+  } finally {
+    $Http.Dispose()
+    $Handler.Dispose()
+  }
+}
+
 try {
   while ($true) {
     $Client = $Listener.AcceptTcpClient()
@@ -407,6 +457,86 @@ try {
         } else {
           Send-HttpResponse $Stream 405 "Method Not Allowed" "application/json; charset=utf-8" ($Utf8NoBom.GetBytes('{"error":"Method not allowed"}'))
         }
+        continue
+      }
+
+      if ($Path -eq "/api/google/config") {
+        if ($Method -eq "GET") {
+          $Cfg = Get-GoogleBridgeConfig
+          $OutObj = [PSCustomObject]@{
+            ok         = $true
+            configured = [bool]($Cfg -and -not [string]::IsNullOrWhiteSpace($Cfg.webAppUrl) -and -not [string]::IsNullOrWhiteSpace($Cfg.token))
+            webAppUrl  = if ($Cfg -and $Cfg.webAppUrl) { [string]$Cfg.webAppUrl } else { "" }
+          }
+          $JsonOut = $OutObj | ConvertTo-Json -Compress
+          Send-HttpResponse $Stream 200 "OK" "application/json; charset=utf-8" ($Utf8NoBom.GetBytes($JsonOut))
+        } elseif ($Method -eq "POST") {
+          if (-not $ContentTypeHeader.StartsWith("application/json")) {
+            Send-HttpResponse $Stream 415 "Unsupported Media Type" "application/json; charset=utf-8" ($Utf8NoBom.GetBytes('{"ok":false,"error":"Content-Type invalido"}'))
+            continue
+          }
+          if ($ContentLength -lt 0 -or $ContentLength -gt 65536) {
+            Send-HttpResponse $Stream 413 "Payload Too Large" "application/json; charset=utf-8" ($Utf8NoBom.GetBytes('{"ok":false,"error":"Payload excede o limite"}'))
+            continue
+          }
+          $BodyBytes = if ($ContentLength -gt 0) { Read-ExactBytes $Stream $ContentLength } else { [byte[]]@() }
+          $BodyText = $Utf8NoBom.GetString($BodyBytes)
+          $Parsed = $BodyText | ConvertFrom-Json
+          $UrlVal = ([string]$Parsed.webAppUrl).Trim()
+          $TokenVal = ([string]$Parsed.token).Trim()
+          $PrevCfg = Get-GoogleBridgeConfig
+          if ([string]::IsNullOrWhiteSpace($TokenVal) -and $PrevCfg -and $PrevCfg.token) {
+            $TokenVal = [string]$PrevCfg.token
+          }
+          if ($UrlVal -notmatch '^https://') {
+            Send-HttpResponse $Stream 400 "Bad Request" "application/json; charset=utf-8" ($Utf8NoBom.GetBytes('{"ok":false,"error":"URL do App da Web deve comecar com https://"}'))
+            continue
+          }
+          if ([string]::IsNullOrWhiteSpace($TokenVal)) {
+            Send-HttpResponse $Stream 400 "Bad Request" "application/json; charset=utf-8" ($Utf8NoBom.GetBytes('{"ok":false,"error":"Informe o Token Secreto definido em Code.gs."}'))
+            continue
+          }
+          $SaveJson = ([PSCustomObject]@{ webAppUrl = $UrlVal; token = $TokenVal } | ConvertTo-Json -Compress)
+          $TempBridge = "$GoogleBridgeFile.tmp"
+          [System.IO.File]::WriteAllText($TempBridge, $SaveJson, $Utf8NoBom)
+          Move-Item -Path $TempBridge -Destination $GoogleBridgeFile -Force
+          $RespObj = ([PSCustomObject]@{ ok = $true; configured = $true; webAppUrl = $UrlVal } | ConvertTo-Json -Compress)
+          Send-HttpResponse $Stream 200 "OK" "application/json; charset=utf-8" ($Utf8NoBom.GetBytes($RespObj))
+        } else {
+          Send-HttpResponse $Stream 405 "Method Not Allowed" "application/json; charset=utf-8" ($Utf8NoBom.GetBytes('{"error":"Method not allowed"}'))
+        }
+        continue
+      }
+
+      if ($Path -in @("/api/google/ping", "/api/google/gmail", "/api/google/calendar")) {
+        if ($Method -ne "GET") {
+          Send-HttpResponse $Stream 405 "Method Not Allowed" "application/json; charset=utf-8" ($Utf8NoBom.GetBytes('{"error":"Method not allowed"}'))
+          continue
+        }
+        $ActionName = $Path.Replace("/api/google/", "")
+        $BridgeRes = Invoke-GoogleBridgeRequest $ActionName "GET" ""
+        $StatusCode = if ($BridgeRes.status -eq 200) { 200 } else { 502 }
+        $StatusText = if ($StatusCode -eq 200) { "OK" } else { "Bad Gateway" }
+        Send-HttpResponse $Stream $StatusCode $StatusText "application/json; charset=utf-8" ($Utf8NoBom.GetBytes([string]$BridgeRes.body))
+        continue
+      }
+
+      if ($Path -eq "/api/google/sync-sheets") {
+        if ($Method -ne "POST") {
+          Send-HttpResponse $Stream 405 "Method Not Allowed" "application/json; charset=utf-8" ($Utf8NoBom.GetBytes('{"error":"Method not allowed"}'))
+          continue
+        }
+        if ($ContentLength -lt 0 -or $ContentLength -gt $MaxBodyBytes) {
+          Send-HttpResponse $Stream 413 "Payload Too Large" "application/json; charset=utf-8" ($Utf8NoBom.GetBytes('{"ok":false,"error":"Payload excede o limite"}'))
+          continue
+        }
+        $BodyBytes = if ($ContentLength -gt 0) { Read-ExactBytes $Stream $ContentLength } else { [byte[]]@() }
+        $BodyText = $Utf8NoBom.GetString($BodyBytes)
+        $null = $BodyText | ConvertFrom-Json
+        $BridgeRes = Invoke-GoogleBridgeRequest "sync_sheets" "POST" $BodyText
+        $StatusCode = if ($BridgeRes.status -eq 200) { 200 } else { 502 }
+        $StatusText = if ($StatusCode -eq 200) { "OK" } else { "Bad Gateway" }
+        Send-HttpResponse $Stream $StatusCode $StatusText "application/json; charset=utf-8" ($Utf8NoBom.GetBytes([string]$BridgeRes.body))
         continue
       }
 

@@ -33,3 +33,11 @@ desktop.ini
 *.log
 .vscode/
 .idea/
+
+# Robo enviador: config pessoal e sessao do navegador
+enviador/config.json
+enviador/perfil-navegador/
+enviador/perfil-chrome/
+
+# Ponte local Google (URL do Apps Script e token secreto)
+google-bridge.json
