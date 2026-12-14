@@ -944,6 +944,10 @@
     };
     const closeQuick = () => modalQuick.classList.add("hidden");
 
+    if (window.meuDiaDesktop && typeof window.meuDiaDesktop.onOpenQuickCapture === "function") {
+      window.meuDiaDesktop.onOpenQuickCapture(() => openQuick());
+    }
+
     document.getElementById("btn-open-quick").addEventListener("click", openQuick);
     document.getElementById("btn-close-quick").addEventListener("click", closeQuick);
     document.getElementById("btn-cancel-quick").addEventListener("click", closeQuick);
