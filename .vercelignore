@@ -3,6 +3,10 @@ dados.json.tmp
 dados-assistente-*.json
 server.ps1
 abrir-painel.bat
+desktop
+enviador
+google-bridge.json
+google-bridge.exemplo.json
 firebase.json
 README.md
 DEPLOY.md

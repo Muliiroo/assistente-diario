@@ -25,6 +25,7 @@ firebase-debug.*.log
 
 # Dependências (caso adicione Node/SDK no futuro)
 node_modules/
+desktop/node_modules/
 
 # Arquivos de sistema e editores
 .DS_Store
