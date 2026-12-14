@@ -1,0 +1,8 @@
+{
+  "name": "meu-dia-desktop",
+  "productName": "Meu Dia",
+  "version": "1.0.0",
+  "description": "Aplicativo desktop do painel Meu Dia - Assistente Diario",
+  "private": true,
+  "main": "main.js"
+}
